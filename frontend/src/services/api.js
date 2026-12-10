@@ -3,195 +3,181 @@
   -----------------
   Every page gets its data ONLY through the functions in this file.
 
-  RIGHT NOW: the functions read the local files in src/data and keep
-  users / progress / bookmarks in the browser's localStorage, so the whole
-  site works before the backend exists.
+  Two modes, chosen by frontend/.env (see .env.example):
+  - REAL:  VITE_API_URL is set  ->  fetch() calls to the Express backend
+  - MOCK:  VITE_API_URL is empty, or VITE_USE_MOCK=true  ->  mockApi.js
+           (local data + localStorage, no backend needed)
 
-  WHEN THE BACKEND IS READY: replace the body of each function with a
-  fetch() call to the Express API (the planned endpoint is written above
-  each one). Pages do not need to change, because they already use these
-  functions and already wait for them with async/await.
+  The endpoints, request bodies and response shapes are written down in
+  API_CONTRACT.md at the repo root. The backend must match that file.
 
-  Mock login is for building the UI only: it does NOT check passwords.
-  Real password hashing (bcrypt) and JWT tokens will live in the backend.
+  Auth: login/register return { token, user }. The token is kept in
+  localStorage and sent as "Authorization: Bearer <token>".
 */
 
-import { careers } from '../data/careers'
-import { roadmaps } from '../data/roadmaps'
+import * as mock from './mockApi'
 
-// Later: const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const USE_MOCK = !API_URL || import.meta.env.VITE_USE_MOCK === 'true'
+const TOKEN_KEY = 'yojanamap_token'
 
-const USERS_KEY = 'yojanamap_users'
-const SESSION_KEY = 'yojanamap_session'
+if (import.meta.env.DEV) {
+  console.info(`[api] mode: ${USE_MOCK ? 'MOCK (local data)' : `REAL -> ${API_URL}`}`)
+}
 
-// Small helpers --------------------------------------------------------------
+// Token helpers --------------------------------------------------------------
 
-function read(key, fallback) {
+function getToken() {
   try {
-    const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : fallback
+    return localStorage.getItem(TOKEN_KEY)
   } catch {
-    return fallback
+    return null
   }
 }
 
-function write(key, value) {
+function setToken(token) {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
   } catch {
-    // storage full or blocked: ignore in the mock
+    // storage blocked: user just won't stay logged in after refresh
   }
 }
 
-// Pretend network delay so loading states get tested now, not on demo day.
-const wait = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms))
+// One place for every request ------------------------------------------------
 
-function withRoadmapFlag(career) {
-  return { ...career, hasRoadmap: Boolean(roadmaps[career.slug]) }
-}
+async function request(path, { method = 'GET', body } = {}) {
+  const headers = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
 
-// Careers --------------------------------------------------------------------
-
-// GET /api/careers
-export async function getCareers() {
-  await wait()
-  return careers.map(withRoadmapFlag)
-}
-
-// GET /api/careers/:slug
-export async function getCareer(slug) {
-  await wait()
-  const career = careers.find((item) => item.slug === slug)
-  return career ? withRoadmapFlag(career) : null
-}
-
-// GET /api/careers/:slug/roadmap
-export async function getRoadmap(slug) {
-  await wait()
-  return roadmaps[slug] || null
-}
-
-// Auth -----------------------------------------------------------------------
-
-function publicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, stage: user.stage }
-}
-
-// POST /api/auth/register  { name, email, password, stage }
-export async function register({ name, email, password, stage }) {
-  await wait()
-  if (!name || !email || !password) {
-    throw new Error('Please fill in all fields.')
-  }
-  if (password.length < 6) {
-    throw new Error('Password must be at least 6 characters.')
+  let response
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new Error('Cannot reach the server. Is the backend running?')
   }
 
-  const users = read(USERS_KEY, [])
-  const normalized = email.trim().toLowerCase()
+  const data = await response.json().catch(() => null)
 
-  if (users.some((user) => user.email === normalized)) {
-    throw new Error('An account with this email already exists.')
+  if (!response.ok) {
+    const error = new Error(data?.message || `Request failed (${response.status})`)
+    error.status = response.status
+    throw error
   }
+  return data
+}
 
-  const user = {
-    id: crypto.randomUUID(),
-    name: name.trim(),
-    email: normalized,
-    stage: stage || null,
-    progress: {},
-    bookmarks: [],
+// 404 means "not found" for careers/roadmaps; the pages expect null for that.
+async function orNull(promise) {
+  try {
+    return await promise
+  } catch (error) {
+    if (error.status === 404) return null
+    throw error
   }
-
-  write(USERS_KEY, [...users, user])
-  write(SESSION_KEY, user.id)
-  return publicUser(user)
 }
 
-// POST /api/auth/login  { email, password }
-export async function login({ email, password }) {
-  await wait()
-  if (!email || !password) {
-    throw new Error('Please enter your email and password.')
-  }
-  const users = read(USERS_KEY, [])
-  const user = users.find(
-    (item) => item.email === email.trim().toLowerCase()
-  )
-  if (!user) {
-    throw new Error('No account found with this email.')
-  }
-  write(SESSION_KEY, user.id)
-  return publicUser(user)
+// Real implementation --------------------------------------------------------
+
+const http = {
+  // GET /api/careers
+  getCareers: () => request('/careers'),
+
+  // GET /api/careers/:slug
+  getCareer: (slug) => orNull(request(`/careers/${encodeURIComponent(slug)}`)),
+
+  // GET /api/careers/:slug/roadmap
+  getRoadmap: (slug) =>
+    orNull(request(`/careers/${encodeURIComponent(slug)}/roadmap`)),
+
+  // POST /api/auth/register  { name, email, password, stage } -> { token, user }
+  async register(details) {
+    const { token, user } = await request('/auth/register', {
+      method: 'POST',
+      body: details,
+    })
+    setToken(token)
+    return user
+  },
+
+  // POST /api/auth/login  { email, password } -> { token, user }
+  async login(details) {
+    const { token, user } = await request('/auth/login', {
+      method: 'POST',
+      body: details,
+    })
+    setToken(token)
+    return user
+  },
+
+  // JWTs are stateless: logging out just forgets the token.
+  async logout() {
+    setToken(null)
+  },
+
+  // GET /api/auth/me -> user. A bad/expired token counts as logged out.
+  async getCurrentUser() {
+    if (!getToken()) return null
+    try {
+      return await request('/auth/me')
+    } catch (error) {
+      if (error.status === 401) {
+        setToken(null)
+        return null
+      }
+      throw error
+    }
+  },
+
+  // GET /api/progress -> { 'frontend-developer': ['fe-html-css', ...] }
+  async getAllProgress() {
+    if (!getToken()) return {}
+    return request('/progress')
+  },
+
+  // GET /api/progress/:slug -> ['fe-html-css', ...]
+  async getProgress(slug) {
+    if (!getToken()) return []
+    return request(`/progress/${encodeURIComponent(slug)}`)
+  },
+
+  // PUT /api/progress/:slug  { completedSkills } -> ['fe-html-css', ...]
+  saveProgress: (slug, completedSkills) =>
+    request(`/progress/${encodeURIComponent(slug)}`, {
+      method: 'PUT',
+      body: { completedSkills },
+    }),
+
+  // GET /api/bookmarks -> ['data-analyst', ...]
+  async getBookmarks() {
+    if (!getToken()) return []
+    return request('/bookmarks')
+  },
+
+  // POST /api/bookmarks/:slug (adds, or removes if already saved) -> [slugs]
+  toggleBookmark: (slug) =>
+    request(`/bookmarks/${encodeURIComponent(slug)}`, { method: 'POST' }),
 }
 
-// Later: just delete the stored JWT
-export async function logout() {
-  localStorage.removeItem(SESSION_KEY)
-}
+// Exports: pages import these names and never know which mode is on ----------
 
-// GET /api/auth/me
-export async function getCurrentUser() {
-  const user = findSessionUser()
-  return user ? publicUser(user) : null
-}
+const impl = USE_MOCK ? mock : http
 
-function findSessionUser() {
-  const id = read(SESSION_KEY, null)
-  if (!id) return null
-  return read(USERS_KEY, []).find((user) => user.id === id) || null
-}
-
-function updateSessionUser(change) {
-  const users = read(USERS_KEY, [])
-  const id = read(SESSION_KEY, null)
-  const index = users.findIndex((user) => user.id === id)
-  if (index === -1) {
-    throw new Error('Please sign in first.')
-  }
-  users[index] = change(users[index])
-  write(USERS_KEY, users)
-  return users[index]
-}
-
-// Progress -------------------------------------------------------------------
-
-// GET /api/progress  ->  { 'frontend-developer': ['fe-html-css', ...], ... }
-export async function getAllProgress() {
-  const user = findSessionUser()
-  return user ? user.progress : {}
-}
-
-// GET /api/progress/:slug  ->  ['fe-html-css', ...]
-export async function getProgress(slug) {
-  const user = findSessionUser()
-  return user?.progress[slug] || []
-}
-
-// PUT /api/progress/:slug  { completedSkills: [...] }
-export async function saveProgress(slug, completedSkills) {
-  const user = updateSessionUser((current) => ({
-    ...current,
-    progress: { ...current.progress, [slug]: completedSkills },
-  }))
-  return user.progress[slug]
-}
-
-// Bookmarks ------------------------------------------------------------------
-
-// GET /api/bookmarks  ->  ['data-analyst', ...]
-export async function getBookmarks() {
-  const user = findSessionUser()
-  return user ? user.bookmarks : []
-}
-
-// POST /api/bookmarks/:slug  (adds, or removes if already saved)
-export async function toggleBookmark(slug) {
-  const user = updateSessionUser((current) => ({
-    ...current,
-    bookmarks: current.bookmarks.includes(slug)
-      ? current.bookmarks.filter((item) => item !== slug)
-      : [...current.bookmarks, slug],
-  }))
-  return user.bookmarks
-}
+export const getCareers = impl.getCareers
+export const getCareer = impl.getCareer
+export const getRoadmap = impl.getRoadmap
+export const register = impl.register
+export const login = impl.login
+export const logout = impl.logout
+export const getCurrentUser = impl.getCurrentUser
+export const getAllProgress = impl.getAllProgress
+export const getProgress = impl.getProgress
+export const saveProgress = impl.saveProgress
+export const getBookmarks = impl.getBookmarks
+export const toggleBookmark = impl.toggleBookmark
