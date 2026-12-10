@@ -2,12 +2,15 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 
 import CareerCard from '../careers/CareerCard'
-import { careers } from '../../data/careers'
+import { useFetch } from '../../hooks/useFetch'
+import { getCareers } from '../../services/api'
 
 
 function PopularCareers() {
 
-  const popularCareers = careers.filter(
+  const { data: careers } = useFetch(getCareers)
+
+  const popularCareers = (careers || []).filter(
     (career) => career.popular
   )
 
@@ -52,12 +55,13 @@ function PopularCareers() {
           {popularCareers.map((career) => (
 
             <CareerCard
-              key={career.id}
+              key={career.slug}
               title={career.title}
               description={career.description}
               category={career.category}
               duration={career.duration}
               slug={career.slug}
+              hasRoadmap={career.hasRoadmap}
             />
 
           ))}

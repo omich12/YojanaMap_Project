@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,15 +7,38 @@ import {
 } from 'lucide-react'
 
 import { discoveryQuestions } from '../data/discoveryQuestions'
-import { careers } from '../data/careers'
+import { useFetch } from '../hooks/useFetch'
+import { getCareers } from '../services/api'
+import { LoadingState } from '../components/common/PageState'
 
 import QuestionCard from '../components/discovery/QuestionCard'
 import CareerCard from '../components/careers/CareerCard'
 
-import { getCareerRecommendations } from '../utils/careerMatcher'
+import {
+  getCareerRecommendations,
+  getMaxScore
+} from '../utils/careerMatcher'
+
+
+// Short, honest next-step advice for each stage (quiz question 4)
+const stageAdvice = {
+  'high-school':
+    'You have time to explore. Try the first stage of one roadmap before choosing a college course.',
+  bachelor:
+    'Start a roadmap alongside your degree. Small projects now make internships much easier to get.',
+  graduate:
+    'Focus on the required skills first and build 2–3 portfolio projects to show employers.',
+  professional:
+    'Look for the skills that overlap with your current job. They make switching easier.',
+  'career-switch':
+    'Pick one path and finish its first stage before deciding. Switching is easier with proof you can do the work.',
+}
 
 
 function Discover() {
+
+  const { data: careers, loading } =
+    useFetch(getCareers)
 
   const [currentQuestion, setCurrentQuestion] =
     useState(0)
@@ -82,18 +106,23 @@ function Discover() {
   }
 
 
-  const recommendations =
-    getCareerRecommendations(
-      careers,
-      answers
-    )
+  if (loading) {
+    return <LoadingState />
+  }
 
 
   if (showResults) {
 
+    // 'level' is about the student, not the career, so it is not scored
+    const { level, ...scoredAnswers } = answers
+
     return (
       <DiscoveryResults
-        recommendations={recommendations}
+        recommendations={getCareerRecommendations(
+          careers,
+          scoredAnswers
+        )}
+        advice={stageAdvice[level]}
         onRestart={restartDiscovery}
       />
     )
@@ -220,6 +249,7 @@ function Discover() {
 
 function DiscoveryResults({
   recommendations,
+  advice,
   onRestart
 }) {
 
@@ -245,6 +275,15 @@ function DiscoveryResults({
             of working.
           </p>
 
+          {advice && (
+            <p className="mt-6 rounded-xl bg-white p-4 text-sm leading-6 text-gray-700 ring-1 ring-[#C8E6A0]">
+              <span className="font-semibold text-[#3D5A1E]">
+                Next step for you:
+              </span>{' '}
+              {advice}
+            </p>
+          )}
+
         </div>
 
 
@@ -255,14 +294,14 @@ function DiscoveryResults({
             (career, index) => (
 
               <div
-                key={career.id}
+                key={career.slug}
                 className="relative"
               >
 
                 {index === 0 && (
 
                   <span className="absolute -top-3 left-5 z-10 rounded-full bg-[#F07B5A] px-3 py-1 text-xs font-semibold text-white">
-                    Strong Match
+                    Strongest Match
                   </span>
 
                 )}
@@ -274,6 +313,17 @@ function DiscoveryResults({
                   category={career.category}
                   duration={career.duration}
                   slug={career.slug}
+                  hasRoadmap={career.hasRoadmap}
+                  badge={
+                    <span className="w-fit rounded-full bg-[#FFF3EE] px-3 py-1 text-xs font-medium text-[#F07B5A]">
+                      {Math.round(
+                        (career.matchScore /
+                          getMaxScore(career)) *
+                          100
+                      )}
+                      % match
+                    </span>
+                  }
                 />
 
               </div>
@@ -285,7 +335,15 @@ function DiscoveryResults({
 
 
         {/* Restart */}
-        <div className="mt-10 text-center">
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+
+          <Link
+            to="/careers"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#3D5A1E] px-5 py-3 text-sm font-medium text-white hover:bg-[#6B9A38]"
+          >
+            Browse all careers
+            <ArrowRight size={17} />
+          </Link>
 
           <button
             onClick={onRestart}

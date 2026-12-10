@@ -3,9 +3,9 @@ import {
   Code2,
   BriefcaseBusiness,
   Palette,
-  Landmark,
   BarChart3
 } from 'lucide-react'
+// 'Government' was removed until there are government careers to show.
 
 
 const categories = [
@@ -23,11 +23,6 @@ const categories = [
     title: 'Creative',
     description: 'Design, content and creative careers',
     icon: Palette,
-  },
-  {
-    title: 'Government',
-    description: 'Public service and government careers',
-    icon: Landmark,
   },
   {
     title: 'Data',
@@ -59,7 +54,7 @@ function CareerCategories() {
         </div>
 
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
           {categories.map((category) => {
 
@@ -68,6 +63,7 @@ function CareerCategories() {
             return (
               <Link
                 key={category.title}
+                to={`/careers?category=${category.title}`}
                 className="cursor-pointer rounded-xl border border-gray-200 bg-white p-5 transition hover:-translate-y-1 hover:border-[#6B9A38] hover:shadow-md"
               >
 

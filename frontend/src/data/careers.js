@@ -1,3 +1,31 @@
+/*
+  CAREERS DATA
+  ------------
+  This file uses the SAME shape the MongoDB "careers" collection will use.
+  When the backend is ready, a seed script will load this file into MongoDB
+  and the frontend will fetch it from the API instead (see src/services/api.js).
+
+  Fields:
+  - slug          unique id used in URLs (/careers/:slug, /roadmaps/:slug)
+  - matchWeights  points this career gets for each quiz answer
+                  (used by src/utils/careerMatcher.js). Adding a new career
+                  only needs new weights here, no code changes.
+  - nepalMarket   REAL data from Nepali job listings. Fill these in by hand
+                  from merojob / jobsnepal etc. Leave listingsReviewed at 0
+                  until the numbers are checked: the Nepal section stays
+                  hidden on the page until then. Do NOT guess salaries.
+*/
+
+const emptyNepalMarket = () => ({
+  listingsReviewed: 0,   // how many job posts you actually read
+  reviewedOn: null,      // e.g. 'December 2026'
+  sources: [],           // e.g. ['merojob.com', 'jobsnepal.com']
+  salaryRange: null,     // e.g. 'NPR 30,000–50,000 / month (entry level)', only if posts state it
+  commonTitles: [],      // job titles that kept appearing
+  topSkills: [],         // skills that kept appearing in requirements
+  notes: null,           // one or two sentences of what you noticed
+})
+
 export const careers = [
   {
     id: 1,
@@ -25,6 +53,14 @@ export const careers = [
       'Testing',
       'Deployment',
     ],
+
+    matchWeights: {
+      interest: { technology: 3, creative: 1 },
+      activity: { building: 3, design: 1 },
+      workStyle: { technical: 2, creative: 1 },
+    },
+
+    nepalMarket: emptyNepalMarket(),
 
     popular: true,
   },
@@ -56,6 +92,14 @@ export const careers = [
       'Projects',
     ],
 
+    matchWeights: {
+      interest: { data: 3 },
+      activity: { analysis: 3 },
+      workStyle: { analytical: 3 },
+    },
+
+    nepalMarket: emptyNepalMarket(),
+
     popular: true,
   },
 
@@ -85,6 +129,14 @@ export const careers = [
       'Portfolio',
     ],
 
+    matchWeights: {
+      interest: { creative: 3, technology: 1 },
+      activity: { design: 3 },
+      workStyle: { creative: 3, people: 1, analytical: 1 },
+    },
+
+    nepalMarket: emptyNepalMarket(),
+
     popular: true,
   },
 
@@ -113,6 +165,14 @@ export const careers = [
       'Analytics',
       'Campaign Strategy',
     ],
+
+    matchWeights: {
+      interest: { business: 3, data: 1 },
+      activity: { communication: 3, analysis: 1 },
+      workStyle: { people: 2, creative: 1, analytical: 1 },
+    },
+
+    nepalMarket: emptyNepalMarket(),
 
     popular: true,
   },
@@ -144,6 +204,14 @@ export const careers = [
       'Deployment',
     ],
 
+    matchWeights: {
+      interest: { technology: 3, data: 1 },
+      activity: { building: 3 },
+      workStyle: { technical: 3, analytical: 1 },
+    },
+
+    nepalMarket: emptyNepalMarket(),
+
     popular: false,
   },
 
@@ -173,6 +241,16 @@ export const careers = [
       'Leadership',
     ],
 
+    matchWeights: {
+      interest: { business: 2 },
+      activity: { planning: 3, communication: 1 },
+      workStyle: { leadership: 3, people: 2 },
+    },
+
+    nepalMarket: emptyNepalMarket(),
+
     popular: false,
   },
 ]
+
+export const categories = ['Technology', 'Data', 'Creative', 'Business']

@@ -91,6 +91,12 @@ function SkillDrawer({
             {skill.title}
           </h2>
 
+          {skill.estimatedTime && (
+            <p className="mt-2 text-sm text-gray-500">
+              Estimated time: {skill.estimatedTime}
+            </p>
+          )}
+
           <p className="mt-4 leading-7 text-gray-600">
             {skill.description}
           </p>

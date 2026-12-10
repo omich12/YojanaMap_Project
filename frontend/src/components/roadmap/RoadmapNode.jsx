@@ -51,6 +51,7 @@ function RoadmapNode({
 
           <p className="mt-1 text-xs capitalize text-gray-400">
             {skill.type}
+            {skill.estimatedTime ? ` · ${skill.estimatedTime}` : ''}
           </p>
 
         </div>

@@ -6,19 +6,25 @@ function CareerCard({
   description,
   category,
   duration,
-  slug
+  slug,
+  hasRoadmap,
+  badge,
 }) {
-
   return (
     <div className="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-6 transition hover:-translate-y-1 hover:shadow-md">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="w-fit rounded-full bg-[#EFF5E6] px-3 py-1 text-xs font-medium text-[#3D5A1E]">
+          {category}
+        </span>
+        {hasRoadmap === false && (
+          <span className="w-fit rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500">
+            Roadmap coming soon
+          </span>
+        )}
+        {badge}
+      </div>
 
-      <span className="mb-4 w-fit rounded-full bg-[#EFF5E6] px-3 py-1 text-xs font-medium text-[#3D5A1E]">
-        {category}
-      </span>
-
-      <h3 className="text-xl font-semibold text-[#2C2C2A]">
-        {title}
-      </h3>
+      <h3 className="text-xl font-semibold text-[#2C2C2A]">{title}</h3>
 
       <p className="mt-3 flex-1 text-sm leading-6 text-gray-600">
         {description}
@@ -36,7 +42,6 @@ function CareerCard({
         Explore Career
         <ArrowRight size={17} />
       </Link>
-
     </div>
   )
 }
